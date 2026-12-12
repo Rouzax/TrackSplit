@@ -1186,6 +1186,8 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>tracksplit<span class="w"> </span>~/videos/<span class="w"> </span>--output<span class="w"> </span>~/music/library/
 </span></code></pre></div>
 <p>Both modes write the same output structure. The difference is that directory mode shows a progress bar and processes multiple files at once.</p>
+<p>In directory mode, every file gets its own album. If two files in the folder would produce the same album (for example two recordings of the same set, carrying the same artist, festival, stage and date), TrackSplit processes whichever file reaches the album first and reports the other as failed with <code>same album as &lt;first file&gt;</code>. The other file is never written into the first one's album. Keep one of the two sources, or tag them differently, to clear the error.</p>
+<p>When the run finishes, the exit code is 0 if every file was processed or skipped as unchanged, and 1 if any file failed. Scheduled jobs can use this to detect a run that needs attention.</p>
 <h2 id="options-explained">Options explained<a class="headerlink" href="#options-explained" title="Permanent link">&para;</a></h2>
 <h3 id="-output-o"><code>--output</code> / <code>-o</code><a class="headerlink" href="#-output-o" title="Permanent link">&para;</a></h3>
 <p>Where to write the albums. TrackSplit creates an <code>Artist/Album/</code> folder structure inside this directory, so <code>--output</code> must point at the library root, not at an artist or album folder inside it.</p>
