@@ -74,6 +74,43 @@ INTRO_MIN_SECONDS = 5.0
 TEMP_RENAME_SUFFIX = ".tsmv-"
 
 
+class AlbumCollisionError(Exception):
+    """A source resolves to an album folder another source already claimed."""
+
+
+class AlbumClaims:
+    """Album folders claimed by the sources of one batch run.
+
+    Two sources can resolve to one album folder, for example two recordings
+    of the same set carrying identical tags. Splitting both would have two
+    encoders write the same track files at once and interleave their output
+    into unreadable files, so the first source to claim a folder keeps it
+    and every later one fails. Claims are held for the whole run, not just
+    while a source is being written: a second source processed afterwards
+    would otherwise replace the first one's album on every run.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._owners: dict[Path, Path] = {}
+
+    def claim(self, source: Path, *album_dirs: Path) -> None:
+        """Claim every folder in album_dirs for source, or claim none.
+
+        Raises AlbumCollisionError when another source holds any of them.
+        """
+        with self._lock:
+            for album_dir in album_dirs:
+                owner = self._owners.get(album_dir)
+                if owner is not None and owner != source:
+                    raise AlbumCollisionError(
+                        f"same album as {owner.name} ({album_dir}); "
+                        "keep one of the two sources"
+                    )
+            for album_dir in album_dirs:
+                self._owners[album_dir] = source
+
+
 def _safe_log_name(path: Path) -> str:
     """Return a logging-safe filename, replacing surrogate bytes."""
     try:
@@ -583,11 +620,15 @@ def process_file(
     cancel_event: threading.Event | None = None,
     on_complete: Callable[[Path, int], None] | None = None,
     index: IdentityIndex | None = None,
+    claims: AlbumClaims | None = None,
 ) -> bool:
     """Process a single video file through the full pipeline.
 
     Steps: probe, build metadata, extract audio, split tracks, compose
     cover art, tag files, save cover and chapter cache.
+
+    A batch caller passes one shared claims registry so that two sources
+    resolving to the same album folder fail instead of writing it together.
 
     Returns True on success, False if skipped or failed.
     """
@@ -659,6 +700,13 @@ def process_file(
     )
     if existing_dir is None and album_dir.exists():
         existing_dir = album_dir
+    if claims is not None:
+        # Claim before anything below touches disk, including the dry-run
+        # report, so a collision is reported the same way in both modes.
+        claimed = [album_dir]
+        if existing_dir is not None and existing_dir != album_dir:
+            claimed.append(existing_dir)
+        claims.claim(input_path, *claimed)
     stored = load_album_manifest(existing_dir) if existing_dir else None
 
     def _artist_cover_refresh() -> None:

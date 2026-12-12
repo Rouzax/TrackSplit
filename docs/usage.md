@@ -26,6 +26,10 @@ tracksplit ~/videos/ --output ~/music/library/
 
 Both modes write the same output structure. The difference is that directory mode shows a progress bar and processes multiple files at once.
 
+In directory mode, every file gets its own album. If two files in the folder would produce the same album (for example two recordings of the same set, carrying the same artist, festival, stage and date), TrackSplit processes whichever file reaches the album first and reports the other as failed with `same album as <first file>`. The other file is never written into the first one's album. Keep one of the two sources, or tag them differently, to clear the error.
+
+When the run finishes, the exit code is 0 if every file was processed or skipped as unchanged, and 1 if any file failed. Scheduled jobs can use this to detect a run that needs attention.
+
 ## Options explained
 
 ### `--output` / `-o`

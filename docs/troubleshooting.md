@@ -66,6 +66,12 @@ Fix: open the log file for the run. It contains the exact FFmpeg command and its
 
 A tool was found during `--check` but is now missing or was moved. Re-run `tracksplit --check` to see which tool is affected, then reinstall or update your [config file](configuration.md).
 
+**`same album as <file>`:**
+
+Two files in the input folder would produce the same album, usually two recordings of the same set with the same tags. TrackSplit keeps the album of the first file it reached and fails the other, so the two are never mixed into one set of tracks. Remove or move one of the two source files and re-run.
+
+If your music server shows an album with untitled tracks numbered 0 and no cover, it may have been written by an older TrackSplit version. Those versions could split both files into the same folder at once, leaving tracks that cannot be read. Delete that album folder and re-run TrackSplit after removing the extra source.
+
 **`No space left on device` or similar disk error:**
 
 Free up space on your output volume and re-run. TrackSplit will skip albums that completed cleanly and only redo the ones that did not finish.

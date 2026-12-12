@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Two source files in one directory run that produce the same album (for example two recordings of the same set with identical tags) no longer corrupt that album. Previously both were split into the same folder at once, and the parallel writes left track files that could not be read: music servers showed them as an untitled "Unknown Album" with track number 0 and no cover. Now the first file processes normally and the second fails with `same album as <first file>`, leaving the album untouched. An album already damaged this way is not repaired automatically: delete its folder and re-run.
+- A directory run now exits with code 1 when any file failed. It used to exit 0 regardless, so a scheduled job reported success even when the summary showed failures.
+
 ## [0.19.0] - 2026-10-27
 
 ### Changed

@@ -2936,7 +2936,10 @@ class TestIdentityIndexRunBehavior:
         album_dir1 = out / "DJ X" / "Show 2025"
         album_dir2 = out / "DJ X" / "Show 2026"
 
-        mock_probe.return_value = self._probe()
+        # Distinct dates, so the two sources resolve to distinct albums.
+        probe2 = self._probe()
+        probe2["format"]["tags"]["CRATEDIGGER_1001TL_DATE"] = "2026"
+        mock_probe.side_effect = [self._probe(), probe2]
         mock_cover_mkv.return_value = None
         mock_dj.return_value = None
         mock_compose.return_value = b"JPEG"
@@ -2964,6 +2967,136 @@ class TestIdentityIndexRunBehavior:
 
         assert call_count["n"] == 1, (
             f"Expected build_identity_index called once for a 2-file batch, got {call_count['n']}"
+        )
+
+
+class TestAlbumClaims:
+    """Two sources of one batch must never write the same album folder."""
+
+    def test_same_source_may_reclaim(self, tmp_path):
+        from tracksplit.pipeline import AlbumClaims
+
+        claims = AlbumClaims()
+        claims.claim(tmp_path / "a.mkv", tmp_path / "album")
+        claims.claim(tmp_path / "a.mkv", tmp_path / "album")
+
+    def test_other_source_is_refused(self, tmp_path):
+        from tracksplit.pipeline import AlbumClaims, AlbumCollisionError
+
+        claims = AlbumClaims()
+        claims.claim(tmp_path / "a.mkv", tmp_path / "album")
+        with pytest.raises(AlbumCollisionError, match=r"same album as a\.mkv"):
+            claims.claim(tmp_path / "b.mkv", tmp_path / "album")
+
+    def test_refused_claim_takes_no_folder(self, tmp_path):
+        """A refused claim must not keep the folders it did not collide on."""
+        from tracksplit.pipeline import AlbumClaims, AlbumCollisionError
+
+        claims = AlbumClaims()
+        claims.claim(tmp_path / "a.mkv", tmp_path / "album")
+        with pytest.raises(AlbumCollisionError):
+            claims.claim(tmp_path / "b.mkv", tmp_path / "other", tmp_path / "album")
+        claims.claim(tmp_path / "c.mkv", tmp_path / "other")
+
+
+class TestBatchAlbumCollision:
+    """Two recordings of one set (identical tags) in one directory run."""
+
+    def _probe(self, duration: str) -> dict:
+        return {
+            "streams": [{"codec_type": "audio", "codec_name": "flac"}],
+            "format": {
+                "tags": {
+                    "ARTIST": "DJ X",
+                    "CRATEDIGGER_1001TL_FESTIVAL": "Show",
+                    "CRATEDIGGER_1001TL_DATE": "2025",
+                    "CRATEDIGGER_1001TL_ID": "abc123",
+                },
+                "duration": duration,
+            },
+            "chapters": [
+                {"start_time": "0.0", "end_time": "300.0", "tags": {"title": "A"}},
+                {"start_time": "300.0", "end_time": duration, "tags": {"title": "B"}},
+            ],
+        }
+
+    @pytest.mark.parametrize("workers", [1, 2])
+    @patch("tracksplit.pipeline.tag_all")
+    @patch("tracksplit.pipeline.split_tracks")
+    @patch("tracksplit.pipeline.prepare_audio")
+    @patch("tracksplit.pipeline.compose_cover")
+    @patch("tracksplit.pipeline.compose_artist_cover")
+    @patch("tracksplit.pipeline.find_dj_artwork")
+    @patch("tracksplit.pipeline.extract_cover_from_mkv")
+    @patch("tracksplit.pipeline.run_ffprobe")
+    def test_second_source_fails_and_run_exits_nonzero(
+        self,
+        mock_probe,
+        mock_cover_mkv,
+        mock_dj,
+        mock_artist_cover,
+        mock_compose,
+        mock_prepare,
+        mock_split,
+        mock_tag,
+        workers,
+        tmp_path,
+    ):
+        import typer
+
+        from tracksplit.cli import _process_directory  # type: ignore[attr-defined]
+
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        for name in ("set.mkv", "set (1).mkv"):
+            (input_dir / name).write_bytes(b"x")
+        out = tmp_path / "out"
+        album_dir = out / "DJ X" / "Show 2025"
+
+        mock_probe.side_effect = lambda path: self._probe(
+            "660.0" if "(1)" in path.name else "600.0"
+        )
+        mock_cover_mkv.return_value = None
+        mock_dj.return_value = None
+        mock_compose.return_value = b"JPEG"
+        mock_artist_cover.return_value = b"JPEG2"
+        mock_prepare.return_value = (input_dir / "set.mkv", ".flac", "copy")
+
+        def fake_split(*_a, **_k):
+            album_dir.mkdir(parents=True, exist_ok=True)
+            return [album_dir / "01 - DJ X - A.flac", album_dir / "02 - DJ X - B.flac"]
+
+        mock_split.side_effect = fake_split
+
+        with pytest.raises(typer.Exit) as exc_info:
+            _process_directory(
+                input_dir=input_dir,
+                output_dir=out,
+                force=False,
+                dry_run=False,
+                output_format="auto",
+                workers=workers,
+            )
+
+        assert exc_info.value.exit_code == 1
+        assert mock_split.call_count == 1
+
+    @patch("tracksplit.cli.process_file")
+    def test_clean_batch_does_not_raise(self, mock_process, tmp_path):
+        from tracksplit.cli import _process_directory  # type: ignore[attr-defined]
+
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        (input_dir / "a.mkv").write_bytes(b"x")
+        mock_process.return_value = False
+
+        _process_directory(
+            input_dir=input_dir,
+            output_dir=tmp_path / "out",
+            force=False,
+            dry_run=False,
+            output_format="auto",
+            workers=1,
         )
 
 

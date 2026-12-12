@@ -25,7 +25,7 @@ from tracksplit.console import (
     summary_panel,
 )
 from tracksplit.log import setup_logging
-from tracksplit.pipeline import find_video_files, process_file
+from tracksplit.pipeline import AlbumCollisionError, find_video_files, process_file
 from tracksplit.probe import is_video_file
 from tracksplit.subprocess_utils import CancelledError, kill_active_processes
 from tracksplit.tools import install_hint, verify_required_tools
@@ -49,6 +49,8 @@ _cancel_event = threading.Event()
 
 def _friendly_error(exc: BaseException) -> str:
     """Translate known exceptions into a short, user-facing reason."""
+    if isinstance(exc, AlbumCollisionError):
+        return str(exc)
     if isinstance(exc, FileNotFoundError):
         target = getattr(exc, "filename", None) or str(exc)
         return f"not found: {target}"
@@ -170,10 +172,10 @@ def _process_directory(
     cancelled = 0
 
     # Build the identity index once for the whole run so each file does not
-    # re-scan the output directory.  New albums created during this run will
-    # not appear in the index, but in a normal batch each source maps to a
-    # distinct album so that is acceptable (see task-13 report for details).
+    # re-scan the output directory. Albums created during this run are not
+    # in it; two sources resolving to one album are caught by run_claims.
     run_index = _pipeline.build_identity_index(output_dir)
+    run_claims = _pipeline.AlbumClaims()
 
     if workers <= 1:
         # Sequential mode with simple spinner
@@ -194,6 +196,7 @@ def _process_directory(
                         on_progress=progress.update,
                         cancel_event=_cancel_event,
                         index=run_index,
+                        claims=run_claims,
                     ):
                         processed += 1
                         progress.print(status_text("done", video_file.name))
@@ -243,6 +246,7 @@ def _process_directory(
                         on_progress=cb,
                         cancel_event=_cancel_event,
                         index=run_index,
+                        claims=run_claims,
                     )
                     futures[future] = (video_file, key)
 
@@ -291,6 +295,8 @@ def _process_directory(
     console.print(
         summary_panel(processed, skipped, failed, cancelled, log_path=log_path)
     )
+    if failed:
+        raise typer.Exit(code=1)
 
 
 _TOOLS: list[tuple[str, bool]] = [
