@@ -4,13 +4,13 @@
         <loc>https://rouzax.github.io/TrackSplit/docs/</loc>
       </url>
       <url>
-        <loc>https://rouzax.github.io/TrackSplit/docs/getting-started/</loc>
-      </url>
-      <url>
-        <loc>https://rouzax.github.io/TrackSplit/docs/usage/</loc>
-      </url>
-      <url>
         <loc>https://rouzax.github.io/TrackSplit/docs/configuration/</loc>
+      </url>
+      <url>
+        <loc>https://rouzax.github.io/TrackSplit/docs/faq/</loc>
+      </url>
+      <url>
+        <loc>https://rouzax.github.io/TrackSplit/docs/getting-started/</loc>
       </url>
       <url>
         <loc>https://rouzax.github.io/TrackSplit/docs/output/</loc>
@@ -19,6 +19,6 @@
         <loc>https://rouzax.github.io/TrackSplit/docs/troubleshooting/</loc>
       </url>
       <url>
-        <loc>https://rouzax.github.io/TrackSplit/docs/faq/</loc>
+        <loc>https://rouzax.github.io/TrackSplit/docs/usage/</loc>
       </url>
 </urlset>
