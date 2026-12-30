@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.19.2] - 2026-12-30
+
+### Security
+
+- TrackSplit now needs Pillow 13.0.0 or later. Earlier versions have known faults in opening and saving images, some of them critical, and TrackSplit opens artwork that came from the internet to make covers. Upgrading TrackSplit installs the new version. Existing albums are not changed.
+
 ## [0.19.1] - 2026-12-12
 
 ### Fixed
